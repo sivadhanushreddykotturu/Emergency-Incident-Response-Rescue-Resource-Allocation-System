@@ -1,0 +1,32 @@
+# ==========================================
+# Ignored Folders & Unrelated Projects
+# ==========================================
+.metadata/
+MS-API-GATEWAY/
+MS-EUREKA-SERVER/
+MS1.1/
+MS2.1/
+MS2.2/
+config-repo/
+configclient/
+configserver/
+requests.http
+start-all.bat
+start-config.bat
+stop-all.bat
+
+# ==========================================
+# Build Artifacts & Dependencies
+# ==========================================
+**/target/
+**/.settings/
+**/.project
+**/.classpath
+**/node_modules/
+**/dist/
+**/.vscode/
+**/.idea/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
