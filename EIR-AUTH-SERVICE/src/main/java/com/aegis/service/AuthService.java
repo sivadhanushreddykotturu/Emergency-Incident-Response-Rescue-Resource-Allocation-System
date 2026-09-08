@@ -1,0 +1,97 @@
+package com.aegis.service;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.aegis.model.User;
+import com.aegis.repo.UserRepository;
+import jakarta.annotation.PostConstruct;
+
+@Service
+public class AuthService {
+
+	@Autowired
+	private UserRepository userRepository;
+
+	@Autowired
+	private JWTService jwtService;
+
+	@PostConstruct
+	public void initDefaultUsers() {
+		if (userRepository.count() == 0) {
+			userRepository.save(new User("commander", "aegis123", "Chief Officer Sarah Connor", "OFFICIAL", "Emergency Operations Center", "EOC-01"));
+			userRepository.save(new User("responder1", "aegis123", "Captain Alex Vance", "RESPONDER", "Coastal Rescue Squad", "CRS-09"));
+			userRepository.save(new User("dispatcher1", "aegis123", "Dispatcher Marcus Reed", "DISPATCHER", "Resource Coordination Command", "RCC-14"));
+		}
+	}
+
+	public Map<String, Object> register(User user) {
+		Map<String, Object> response = new HashMap<>();
+		if (userRepository.existsByUsername(user.getUsername())) {
+			response.put("code", 400);
+			response.put("message", "User with username '" + user.getUsername() + "' already exists");
+			return response;
+		}
+
+		if (user.getRole() == null || user.getRole().trim().isEmpty()) {
+			user.setRole("RESPONDER");
+		}
+
+		User saved = userRepository.save(user);
+		response.put("code", 200);
+		response.put("message", "Aegis Emergency Responder Registered Successfully");
+		response.put("userId", saved.getId());
+		return response;
+	}
+
+	public Map<String, Object> login(String username, String password) {
+		Map<String, Object> response = new HashMap<>();
+		Optional<User> userOpt = userRepository.findByUsername(username);
+
+		if (userOpt.isEmpty() || !userOpt.get().getPassword().equals(password)) {
+			response.put("code", 401);
+			response.put("message", "Authentication Failed: Invalid Credentials");
+			return response;
+		}
+
+		User user = userOpt.get();
+		String token = jwtService.generateJWT(user);
+
+		response.put("code", 200);
+		response.put("message", "Login Successful");
+		response.put("jwt", token);
+		response.put("user", Map.of(
+				"id", user.getId(),
+				"username", user.getUsername(),
+				"fullName", user.getFullName(),
+				"role", user.getRole(),
+				"department", user.getDepartment()
+		));
+		return response;
+	}
+
+	public Map<String, Object> validate(String token) {
+		Map<String, Object> response = new HashMap<>();
+		try {
+			Map<String, String> claims = jwtService.validateJWT(token);
+			response.put("code", 200);
+			response.put("valid", true);
+			response.put("claims", claims);
+			return response;
+		} catch (Exception e) {
+			response.put("code", 401);
+			response.put("valid", false);
+			response.put("message", e.getMessage());
+			return response;
+		}
+	}
+
+	public List<User> getAllUsers() {
+		return userRepository.findAll();
+	}
+}
