@@ -1,0 +1,152 @@
+### ===================================================================
+### PS045 : AEGIS EMERGENCY INCIDENT RESPONSE & RESOURCE ALLOCATION SYSTEM
+### REST Client Test Suite (Tested via Spring Cloud API Gateway on Port 8000)
+###
+### Active Ports:
+### - Eureka Discovery:     http://localhost:8761
+### - API Gateway:          http://localhost:8000
+### - Auth Service:         http://localhost:8001
+### - Incident Service:     http://localhost:8002
+### - Resource Service 1:   http://localhost:8003
+### - Resource Service 2:   http://localhost:8004 (Load Balanced)
+### - Response Service:     http://localhost:8005 (Feign Orchestrator)
+### - React UI Dashboard:   http://localhost:5173
+### ===================================================================
+
+@gateway = http://localhost:8000
+@eureka = http://localhost:8761
+
+### -------------------------------------------------------------------
+### 1. EUREKA SERVICE DISCOVERY DASHBOARD
+### -------------------------------------------------------------------
+GET {{eureka}} HTTP/1.1
+
+
+### -------------------------------------------------------------------
+### 2. AUTH SERVICE: Register New Emergency Official / Responder
+### -------------------------------------------------------------------
+POST {{gateway}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+    "username": "commander",
+    "password": "aegis123",
+    "fullName": "Chief Officer Sarah Connor",
+    "role": "OFFICIAL",
+    "department": "Emergency Operations Center",
+    "badgeNumber": "EOC-01"
+}
+
+
+### -------------------------------------------------------------------
+### 3. AUTH SERVICE: User Login (Returns Signed JWT Token)
+### -------------------------------------------------------------------
+# @name login
+POST {{gateway}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+    "username": "commander",
+    "password": "aegis123"
+}
+
+### Capture JWT Token dynamically from response
+@jwtToken = {{login.response.body.jwt}}
+
+
+### -------------------------------------------------------------------
+### 4. AUTH SERVICE: Validate Token
+### -------------------------------------------------------------------
+GET {{gateway}}/auth/validate HTTP/1.1
+Token: {{jwtToken}}
+
+
+### -------------------------------------------------------------------
+### 5. INCIDENT SERVICE: Report Emergency Incident (JWT Protected)
+### -------------------------------------------------------------------
+POST {{gateway}}/incidents HTTP/1.1
+Content-Type: application/json
+Token: {{jwtToken}}
+
+{
+    "title": "Flash Flood in Lower Delta Embankment",
+    "disasterType": "FLOOD",
+    "severityLevel": "CRITICAL",
+    "zoneLocation": "Sector Alpha",
+    "casualtyEstimate": 45,
+    "description": "River embankment breached. 120 residential units submerged. Urgent evacuation required."
+}
+
+
+### -------------------------------------------------------------------
+### 6. INCIDENT SERVICE: Get All Logged Incidents
+### -------------------------------------------------------------------
+GET {{gateway}}/incidents HTTP/1.1
+Token: {{jwtToken}}
+
+
+### -------------------------------------------------------------------
+### 7. INCIDENT SERVICE: Get Incidents by Deployment Zone
+### -------------------------------------------------------------------
+GET {{gateway}}/incidents/zone/Sector Alpha HTTP/1.1
+Token: {{jwtToken}}
+
+
+### -------------------------------------------------------------------
+### 8. RESOURCE SERVICE: Register Rescue Equipment / Personnel Asset
+### -------------------------------------------------------------------
+POST {{gateway}}/resources HTTP/1.1
+Content-Type: application/json
+Token: {{jwtToken}}
+
+{
+    "resourceName": "Heavy-Lift Rescue Helicopter Hawk-1",
+    "resourceType": "HELICOPTER",
+    "deploymentZone": "Sector Alpha",
+    "capacity": 8,
+    "contactSquad": "AeroRescue Squadron 1"
+}
+
+
+### -------------------------------------------------------------------
+### 9. RESOURCE SERVICE: Get Available Resources
+### -------------------------------------------------------------------
+GET {{gateway}}/resources/available?zone=Sector Alpha HTTP/1.1
+Token: {{jwtToken}}
+
+
+### -------------------------------------------------------------------
+### 10. LOAD BALANCING TEST: Resource Service Health Endpoint
+### Execute multiple times to observe alternation between 8003 and 8004!
+### -------------------------------------------------------------------
+GET {{gateway}}/resources/health HTTP/1.1
+
+
+### -------------------------------------------------------------------
+### 11. RESPONSE SERVICE: Execute Inter-Service Dispatch Mission (OpenFeign)
+### (Response Service -> Calls Incident Service -> Calls Resource Service)
+### -------------------------------------------------------------------
+POST {{gateway}}/dispatch/create HTTP/1.1
+Content-Type: application/json
+Token: {{jwtToken}}
+
+{
+    "incidentId": 1,
+    "resourceId": 1,
+    "responderTeamId": "AeroRescue Alpha-1",
+    "remarks": "Priority airlift evacuation for critical casualty zone"
+}
+
+
+### -------------------------------------------------------------------
+### 12. RESPONSE SERVICE: Get All Dispatch Missions
+### -------------------------------------------------------------------
+GET {{gateway}}/dispatch/missions HTTP/1.1
+Token: {{jwtToken}}
+
+
+### -------------------------------------------------------------------
+### 13. RESPONSE SERVICE: Complete Rescue Mission (Releases Resource via Feign)
+### -------------------------------------------------------------------
+PUT {{gateway}}/dispatch/missions/1/complete?remarks=All%20casualties%20evacuated%20successfully HTTP/1.1
+Token: {{jwtToken}}
