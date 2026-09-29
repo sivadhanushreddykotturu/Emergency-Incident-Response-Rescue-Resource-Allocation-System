@@ -1,10 +1,13 @@
 package com.aegis.model;
 
+import jakarta.persistence.EnumType;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.NotBlank;
 
 @Entity
 @Table(name = "aegis_users")
@@ -14,10 +17,18 @@ public class User {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	@NotBlank(message = "Username is required")
 	private String username;
+
+	@NotBlank(message = "Password is required")
 	private String password;
+
+	@NotBlank(message = "Full name is required")
 	private String fullName;
-	private String role; // OFFICIAL, RESPONDER, DISPATCHER, ADMIN
+
+	@Enumerated(EnumType.STRING)
+	private Role role;
+
 	private String department;
 	private String badgeNumber;
 
@@ -28,9 +39,29 @@ public class User {
 		this.username = username;
 		this.password = password;
 		this.fullName = fullName;
+		this.role = parseRole(role);
+		this.department = department;
+		this.badgeNumber = badgeNumber;
+	}
+
+	public User(String username, String password, String fullName, Role role, String department, String badgeNumber) {
+		this.username = username;
+		this.password = password;
+		this.fullName = fullName;
 		this.role = role;
 		this.department = department;
 		this.badgeNumber = badgeNumber;
+	}
+
+	private static Role parseRole(String raw) {
+		if (raw == null || raw.trim().isEmpty()) {
+			return Role.RESPONDER;
+		}
+		try {
+			return Role.valueOf(raw.trim().toUpperCase());
+		} catch (IllegalArgumentException e) {
+			return Role.RESPONDER;
+		}
 	}
 
 	public Long getId() {
@@ -65,11 +96,11 @@ public class User {
 		this.fullName = fullName;
 	}
 
-	public String getRole() {
+	public Role getRole() {
 		return role;
 	}
 
-	public void setRole(String role) {
+	public void setRole(Role role) {
 		this.role = role;
 	}
 
