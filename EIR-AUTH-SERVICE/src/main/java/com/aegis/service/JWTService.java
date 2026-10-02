@@ -4,6 +4,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import javax.crypto.SecretKey;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.aegis.model.User;
@@ -14,18 +15,22 @@ import io.jsonwebtoken.security.Keys;
 @Service
 public class JWTService {
 
-	private static final String SECRET = "AegisDisasterEmergencySecretKey2026ResponseSystemSecureToken45";
+	// Field initializer acts as a fallback for plain `new JWTService()` construction
+	// (unit tests) where Spring does not perform @Value injection.
+	@Value("${jwt.secret}")
+	private String secret = "AegisDisasterEmergencySecretKey2026ResponseSystemSecureToken45";
+
 	private static final long EXPIRATION_TIME = 86400000; // 24 hours
 
 	private SecretKey getSigningKey() {
-		return Keys.hmacShaKeyFor(SECRET.getBytes());
+		return Keys.hmacShaKeyFor(secret.getBytes());
 	}
 
 	public String generateJWT(User user) {
 		Map<String, Object> claims = new HashMap<>();
 		claims.put("userId", user.getId().toString());
 		claims.put("username", user.getUsername());
-		claims.put("role", user.getRole());
+		claims.put("role", user.getRole() != null ? user.getRole().name() : "RESPONDER");
 		claims.put("fullName", user.getFullName() != null ? user.getFullName() : user.getUsername());
 		claims.put("department", user.getDepartment() != null ? user.getDepartment() : "General Response");
 
