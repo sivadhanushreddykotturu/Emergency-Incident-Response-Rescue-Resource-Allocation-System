@@ -1,12 +1,17 @@
 package com.aegis.model;
 
 import java.time.LocalDateTime;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 @Entity
 @Table(name = "aegis_incidents")
@@ -16,21 +21,38 @@ public class Incident {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	@NotBlank(message = "title is required")
 	private String title;
-	private String disasterType; // FLOOD, EARTHQUAKE, FIRE, CYCLONE, LANDSLIDE, INDUSTRIAL_HAZARD
-	private String severityLevel; // CRITICAL, HIGH, MEDIUM, LOW
-	private String zoneLocation; // Sector Alpha, Coastal Zone-3, Downtown North, Metro Sector-7
+
+	@NotNull(message = "disasterType is required")
+	@Enumerated(EnumType.STRING)
+	private DisasterType disasterType;
+
+	@NotNull(message = "severityLevel is required")
+	@Enumerated(EnumType.STRING)
+	private SeverityLevel severityLevel;
+
+	@NotBlank(message = "zoneLocation is required")
+	private String zoneLocation; // e.g. Sector Alpha, Coastal Zone-3, Downtown North, Metro Sector-7
+
+	@NotBlank(message = "description is required")
 	private String description;
+
+	@NotNull(message = "casualtyEstimate is required")
+	@Min(value = 0, message = "casualtyEstimate cannot be negative")
 	private Integer casualtyEstimate;
-	private String status; // REPORTED, IN_PROGRESS, CONTAINED, RESOLVED
+
+	@Enumerated(EnumType.STRING)
+	private IncidentStatus status;
+
 	private String reportedBy;
 	private LocalDateTime reportedAt;
 
 	public Incident() {
 	}
 
-	public Incident(String title, String disasterType, String severityLevel, String zoneLocation, String description,
-			Integer casualtyEstimate, String status, String reportedBy) {
+	public Incident(String title, DisasterType disasterType, SeverityLevel severityLevel, String zoneLocation,
+			String description, Integer casualtyEstimate, IncidentStatus status, String reportedBy) {
 		this.title = title;
 		this.disasterType = disasterType;
 		this.severityLevel = severityLevel;
@@ -47,7 +69,7 @@ public class Incident {
 			this.reportedAt = LocalDateTime.now();
 		}
 		if (this.status == null) {
-			this.status = "REPORTED";
+			this.status = IncidentStatus.REPORTED;
 		}
 	}
 
@@ -67,19 +89,19 @@ public class Incident {
 		this.title = title;
 	}
 
-	public String getDisasterType() {
+	public DisasterType getDisasterType() {
 		return disasterType;
 	}
 
-	public void setDisasterType(String disasterType) {
+	public void setDisasterType(DisasterType disasterType) {
 		this.disasterType = disasterType;
 	}
 
-	public String getSeverityLevel() {
+	public SeverityLevel getSeverityLevel() {
 		return severityLevel;
 	}
 
-	public void setSeverityLevel(String severityLevel) {
+	public void setSeverityLevel(SeverityLevel severityLevel) {
 		this.severityLevel = severityLevel;
 	}
 
@@ -107,11 +129,11 @@ public class Incident {
 		this.casualtyEstimate = casualtyEstimate;
 	}
 
-	public String getStatus() {
+	public IncidentStatus getStatus() {
 		return status;
 	}
 
-	public void setStatus(String status) {
+	public void setStatus(IncidentStatus status) {
 		this.status = status;
 	}
 
