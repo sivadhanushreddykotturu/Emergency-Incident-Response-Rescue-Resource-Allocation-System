@@ -1,10 +1,15 @@
 package com.aegis.model;
 
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 @Entity
 @Table(name = "aegis_resources")
@@ -14,19 +19,33 @@ public class Resource {
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
+	@NotBlank(message = "Resource name is required")
 	private String resourceName;
-	private String resourceType; // AMBULANCE, RESCUE_BOAT, HEAVY_DRONE, MEDICAL_TEAM, FIREFIGHTER_SQUAD, HELICOPTER
-	private String deploymentZone; // Sector Alpha, Coastal Zone-3, Downtown North, Metro Sector-7
-	private String status; // AVAILABLE, ALLOCATED, MAINTENANCE
+
+	@NotNull(message = "Resource type is required")
+	@Enumerated(EnumType.STRING)
+	private ResourceType resourceType;
+
+	@NotBlank(message = "Deployment zone is required")
+	private String deploymentZone;
+
+	@Enumerated(EnumType.STRING)
+	private ResourceStatus status;
+
+	@NotNull(message = "Capacity is required")
+	@Min(value = 1, message = "Capacity must be at least 1")
 	private Integer capacity;
+
+	@NotBlank(message = "Contact squad is required")
 	private String contactSquad;
+
 	private Long assignedIncidentId;
 
 	public Resource() {
 	}
 
-	public Resource(String resourceName, String resourceType, String deploymentZone, String status, Integer capacity,
-			String contactSquad) {
+	public Resource(String resourceName, ResourceType resourceType, String deploymentZone, ResourceStatus status,
+			Integer capacity, String contactSquad) {
 		this.resourceName = resourceName;
 		this.resourceType = resourceType;
 		this.deploymentZone = deploymentZone;
@@ -51,11 +70,11 @@ public class Resource {
 		this.resourceName = resourceName;
 	}
 
-	public String getResourceType() {
+	public ResourceType getResourceType() {
 		return resourceType;
 	}
 
-	public void setResourceType(String resourceType) {
+	public void setResourceType(ResourceType resourceType) {
 		this.resourceType = resourceType;
 	}
 
@@ -67,11 +86,11 @@ public class Resource {
 		this.deploymentZone = deploymentZone;
 	}
 
-	public String getStatus() {
+	public ResourceStatus getStatus() {
 		return status;
 	}
 
-	public void setStatus(String status) {
+	public void setStatus(ResourceStatus status) {
 		this.status = status;
 	}
 
