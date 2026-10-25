@@ -2,6 +2,8 @@ package com.aegis.model;
 
 import java.time.LocalDateTime;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -26,7 +28,10 @@ public class DispatchMission {
 
 	private String responderTeamId;
 	private String dispatchedBy;
-	private String status; // DISPATCHED, EN_ROUTE, ON_SITE, MISSION_COMPLETED
+
+	@Enumerated(EnumType.STRING)
+	private MissionStatus status;
+
 	private String remarks;
 
 	private LocalDateTime dispatchedAt;
@@ -46,7 +51,7 @@ public class DispatchMission {
 		this.responderTeamId = responderTeamId;
 		this.dispatchedBy = dispatchedBy;
 		this.remarks = remarks;
-		this.status = "DISPATCHED";
+		this.status = MissionStatus.DISPATCHED;
 	}
 
 	@PrePersist
@@ -55,7 +60,7 @@ public class DispatchMission {
 			this.dispatchedAt = LocalDateTime.now();
 		}
 		if (this.status == null) {
-			this.status = "DISPATCHED";
+			this.status = MissionStatus.DISPATCHED;
 		}
 	}
 
@@ -131,11 +136,11 @@ public class DispatchMission {
 		this.dispatchedBy = dispatchedBy;
 	}
 
-	public String getStatus() {
+	public MissionStatus getStatus() {
 		return status;
 	}
 
-	public void setStatus(String status) {
+	public void setStatus(MissionStatus status) {
 		this.status = status;
 	}
 
