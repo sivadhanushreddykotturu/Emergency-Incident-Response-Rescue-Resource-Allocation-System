@@ -1,9 +1,19 @@
 package com.aegis.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 public class DispatchRequest {
+
+	@NotNull(message = "incidentId is required")
 	private Long incidentId;
+
+	@NotNull(message = "resourceId is required")
 	private Long resourceId;
+
+	@NotBlank(message = "responderTeamId is required")
 	private String responderTeamId;
+
 	private String remarks;
 
 	public DispatchRequest() {
