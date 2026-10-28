@@ -6,13 +6,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import com.aegis.dto.ApiResponse;
 import com.aegis.dto.IncidentDTO;
 
 @FeignClient(name = "EIR-INCIDENT-SERVICE")
 public interface IncidentClient {
 
 	@GetMapping("/incidents/{id}")
-	IncidentDTO getIncidentById(@PathVariable("id") Long id);
+	ApiResponse<IncidentDTO> getIncidentById(@PathVariable("id") Long id);
 
 	@PutMapping("/incidents/{id}/status")
 	Object updateStatus(@PathVariable("id") Long id, @RequestParam("status") String status);
