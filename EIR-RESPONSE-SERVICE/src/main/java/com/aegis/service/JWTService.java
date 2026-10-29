@@ -4,6 +4,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import javax.crypto.SecretKey;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import io.jsonwebtoken.Claims;
@@ -13,10 +14,11 @@ import io.jsonwebtoken.security.Keys;
 @Service
 public class JWTService {
 
-	private static final String SECRET = "AegisDisasterEmergencySecretKey2026ResponseSystemSecureToken45";
+	@Value("${jwt.secret}")
+	private String secret;
 
 	private SecretKey getSigningKey() {
-		return Keys.hmacShaKeyFor(SECRET.getBytes());
+		return Keys.hmacShaKeyFor(secret.getBytes());
 	}
 
 	public Map<String, String> validateJWT(String token) throws Exception {
