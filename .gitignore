@@ -26,7 +26,13 @@ stop-all.bat
 **/dist/
 **/.vscode/
 **/.idea/
+tools/
+*.war
 *.log
 *.tmp
 .DS_Store
 Thumbs.db
+
+# Local runtime files
+.logs/
+.claude/
