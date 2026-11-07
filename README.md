@@ -98,3 +98,27 @@ cd EIR-RESOURCE-SERVICE-1 && mvn test
 
 ## 📄 REST Client Suite
 All REST endpoints can be executed directly using the provided [`requests-ps045.http`](requests-ps045.http) file in VS Code or IntelliJ HTTP Client.
+
+---
+
+## Run & Test
+
+**Run everything:** double-click `run-aegis.bat` (starts Eureka, Auth, Incident, Resource 1 & 2, Response, Gateway and the React UI), then open http://localhost:5173.
+
+**Demo logins** (password `aegis123`): `commander` (OFFICIAL), `dispatcher1` (DISPATCHER), `responder1` (RESPONDER), `admin` (ADMIN).
+
+**API tests (Postman):** import `postman/Aegis-Mesh.postman_collection.json` and `postman/Aegis-Local.postman_environment.json`, select the *Aegis Local* environment and run the collection. From a terminal:
+
+```
+npx newman run postman/Aegis-Mesh.postman_collection.json -e postman/Aegis-Local.postman_environment.json
+```
+
+### Role permissions
+
+| Action | ADMIN | OFFICIAL | DISPATCHER | RESPONDER |
+| :--- | :---: | :---: | :---: | :---: |
+| View incidents / resources / missions | yes | yes | yes | yes |
+| Report incident | yes | yes | yes | yes |
+| Update incident status, register/release resources, create & complete dispatch | yes | yes | yes | no |
+| Delete incident / resource / completed mission | yes | yes | no | no |
+| List users | yes | no | no | no |
