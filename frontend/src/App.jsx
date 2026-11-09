@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Shield, AlertTriangle, Truck, Send, Home, LogOut, Plus, RefreshCw, CheckCircle2,
+  AlertTriangle, Truck, Send, Home, LogOut, Plus, RefreshCw, CheckCircle2,
   MapPin, Users, Clock, X, Search, Trash2, Sun, Moon, Activity, Inbox, AlertCircle, Info
 } from 'lucide-react'
 import { AuthAPI, IncidentAPI, ResourceAPI, DispatchAPI, unwrap, apiErrorMessage } from './api'
@@ -179,9 +179,8 @@ function LoginScreen({ onSuccess, notify, theme, onTheme }) {
     <div className="auth-wrap">
       <div className="auth-card">
         <div className="auth-logo">
-          <div className="brand-icon"><Shield size={26} /></div>
           <h1>Aegis Mesh</h1>
-          <p>Emergency Incident Response &amp; Rescue Resource Allocation</p>
+          <p>Emergency Incident Response &amp; Rescue Resource Allocation System</p>
         </div>
 
         <div className="auth-toggle">
@@ -232,7 +231,7 @@ function LoginScreen({ onSuccess, notify, theme, onTheme }) {
 
         {mode === 'signin' && (
           <div className="demo-box">
-            Demo accounts (password <b>aegis123</b>) — tap to fill:
+            Demo accounts (password: <b>aegis123</b>)
             <div className="roles">
               {DEMO_USERS.map((u) => <button key={u} type="button" onClick={() => { setUsername(u); setPassword('aegis123') }}>{u}</button>)}
             </div>
@@ -758,7 +757,6 @@ function AppShell({ user, onLogout, notify, theme, onTheme }) {
     <div className="app-shell">
       <header className="app-header">
         <div className="brand">
-          <div className="brand-icon"><Shield size={19} /></div>
           <div className="brand-text">
             <div className="name">Aegis Mesh</div>
             <div className="sub">Emergency Response Command</div>
