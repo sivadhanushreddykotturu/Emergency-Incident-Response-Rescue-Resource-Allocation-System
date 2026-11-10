@@ -306,7 +306,8 @@ select.control { appearance: none; padding-right: 30px;
   background-repeat: no-repeat; background-position: right 11px center; }
 .control.inline { width: auto; min-height: 34px; padding: 6px 28px 6px 10px; font-size: 12.5px; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 400px) { .field-row { grid-template-columns: 1fr; gap: 0; } }
+.auth-card .field { margin-bottom: 12px; }
+.auth-card .field-row { gap: 10px; }
 
 /* ---------- Buttons ---------- */
 .btn {
@@ -333,7 +334,8 @@ select.control { appearance: none; padding-right: 30px;
 
 /* ---------- Auth ---------- */
 .auth-wrap {
-  min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+  min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
+  padding: clamp(16px, 9vh, 80px) 16px 24px;
   background: var(--bg);
 }
 .auth-card {
