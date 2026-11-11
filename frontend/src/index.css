@@ -1,14 +1,14 @@
 :root {
-  --bg: #0a0f1c;
-  --surface: #111a2c;
-  --surface-2: #17233a;
-  --surface-3: #1e2d49;
-  --border: #223049;
-  --text: #eaf0fa;
-  --text-dim: #8d9bb3;
+  --bg: #141516;
+  --surface: #1c1d1f;
+  --surface-2: #242628;
+  --surface-3: #2e3033;
+  --border: #303236;
+  --text: #e8e9eb;
+  --text-dim: #9b9ea4;
   --accent: #3b82f6;
   --accent-ink: #06111f;
-  --accent-dim: rgba(74, 163, 255, 0.14);
+  --accent-dim: rgba(59, 130, 246, 0.16);
   --danger: #f2616a;
   --danger-dim: rgba(242, 97, 106, 0.14);
   --warning: #f6b042;
@@ -26,16 +26,16 @@
 }
 
 :root[data-theme='light'] {
-  --bg: #f3f6fb;
+  --bg: #f0f1f2;
   --surface: #ffffff;
-  --surface-2: #f0f4fa;
-  --surface-3: #e5ebf5;
-  --border: #dde4f0;
-  --text: #14213a;
-  --text-dim: #5f6f8c;
+  --surface-2: #f5f6f7;
+  --surface-3: #e8e9eb;
+  --border: #dcdee1;
+  --text: #1f2124;
+  --text-dim: #62666d;
   --accent: #2563eb;
   --accent-ink: #ffffff;
-  --accent-dim: rgba(31, 122, 224, 0.1);
+  --accent-dim: rgba(37, 99, 235, 0.1);
   --danger: #d6404a;
   --danger-dim: rgba(214, 64, 74, 0.1);
   --warning: #c98100;
