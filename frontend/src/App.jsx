@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   AlertTriangle, Truck, Send, Home, LogOut, Plus, RefreshCw, CheckCircle2,
-  MapPin, Users, Clock, X, Search, Trash2, Sun, Moon, Activity, Inbox, AlertCircle, Info
+  MapPin, Users, Clock, X, Search, Trash2, Sun, Moon, Activity, Inbox, AlertCircle, Info, Download
 } from 'lucide-react'
 import { AuthAPI, IncidentAPI, ResourceAPI, DispatchAPI, unwrap, apiErrorMessage } from './api'
 
@@ -675,8 +675,11 @@ const NAV_ITEMS = [
   { key: 'missions', label: 'Dispatch', icon: Send }
 ]
 
-function AppShell({ user, onLogout, notify, theme, onTheme }) {
-  const [activeTab, setActiveTab] = useState('dashboard')
+function AppShell({ user, onLogout, notify, theme, onTheme, onInstall }) {
+  const [activeTab, setActiveTab] = useState(() => {
+    const t = new URLSearchParams(window.location.search).get('tab')
+    return NAV_ITEMS.some((n) => n.key === t) ? t : 'dashboard'
+  })
   const [incidents, setIncidents] = useState([])
   const [resources, setResources] = useState([])
   const [missions, setMissions] = useState([])
@@ -767,6 +770,7 @@ function AppShell({ user, onLogout, notify, theme, onTheme }) {
             <div className="uname">{user.fullName}</div>
             <span className="badge badge-accent">{labelize(user.role)}</span>
           </div>
+          {onInstall && <button className="icon-btn" onClick={onInstall} title="Install app" aria-label="Install app"><Download size={15} /></button>}
           <button className={`icon-btn ${refreshing ? 'spin' : ''}`} onClick={loadAll} title="Refresh" aria-label="Refresh"><RefreshCw size={15} /></button>
           <button className="icon-btn" onClick={onTheme} title="Toggle theme" aria-label="Toggle theme">{theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}</button>
           <button className="icon-btn" onClick={onLogout} title="Log out" aria-label="Log out"><LogOut size={15} /></button>
@@ -828,6 +832,24 @@ export default function App() {
 
   const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))
 
+  const [installEvent, setInstallEvent] = useState(null)
+  useEffect(() => {
+    const onPrompt = (e) => { e.preventDefault(); setInstallEvent(e) }
+    const onInstalled = () => setInstallEvent(null)
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    window.addEventListener('appinstalled', onInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt)
+      window.removeEventListener('appinstalled', onInstalled)
+    }
+  }, [])
+  const install = async () => {
+    if (!installEvent) return
+    installEvent.prompt()
+    await installEvent.userChoice
+    setInstallEvent(null)
+  }
+
   const handleAuthSuccess = (tok, userInfo) => {
     localStorage.setItem('eir_token', tok)
     localStorage.setItem('eir_user', JSON.stringify(userInfo))
@@ -847,7 +869,7 @@ export default function App() {
       <Toasts toasts={toasts} />
       {!token || !user
         ? <LoginScreen onSuccess={handleAuthSuccess} notify={notify} theme={theme} onTheme={toggleTheme} />
-        : <AppShell user={user} onLogout={handleLogout} notify={notify} theme={theme} onTheme={toggleTheme} />}
+        : <AppShell user={user} onLogout={handleLogout} notify={notify} theme={theme} onTheme={toggleTheme} onInstall={installEvent ? install : null} />}
     </>
   )
 }
