@@ -7,7 +7,12 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.aegis.dto.ApiResponse;
+import com.aegis.model.Role;
 import com.aegis.model.User;
 import com.aegis.service.AuthService;
 
@@ -72,5 +78,21 @@ public class AuthController {
 	public ResponseEntity<ApiResponse<List<User>>> getUsers() {
 		List<User> users = authService.getAllUsers();
 		return ResponseEntity.ok(new ApiResponse<>(200, "Users retrieved successfully", users));
+	}
+
+	@PutMapping("/users/{id}/role")
+	@PreAuthorize("hasRole('ADMIN')")
+	public ResponseEntity<ApiResponse<Object>> updateRole(@PathVariable("id") Long id, @RequestParam("role") Role role) {
+		Map<String, Object> result = authService.updateRole(id, role, SecurityContextHolder.getContext().getAuthentication().getName());
+		int code = (int) result.get("code");
+		return ResponseEntity.status(code).body(new ApiResponse<>(code, (String) result.get("message"), result.get("user")));
+	}
+
+	@DeleteMapping("/users/{id}")
+	@PreAuthorize("hasRole('ADMIN')")
+	public ResponseEntity<ApiResponse<Object>> deleteUser(@PathVariable("id") Long id) {
+		Map<String, Object> result = authService.deleteUser(id, SecurityContextHolder.getContext().getAuthentication().getName());
+		int code = (int) result.get("code");
+		return ResponseEntity.status(code).body(new ApiResponse<>(code, (String) result.get("message"), null));
 	}
 }

@@ -107,4 +107,46 @@ public class AuthService {
 	public List<User> getAllUsers() {
 		return userRepository.findAll();
 	}
+
+	@Transactional
+	public Map<String, Object> updateRole(Long id, Role role, String actorUsername) {
+		Map<String, Object> response = new HashMap<>();
+		Optional<User> userOpt = userRepository.findById(id);
+		if (userOpt.isEmpty()) {
+			response.put("code", 404);
+			response.put("message", "User not found");
+			return response;
+		}
+		User user = userOpt.get();
+		if (user.getUsername().equals(actorUsername)) {
+			response.put("code", 409);
+			response.put("message", "You cannot change your own role");
+			return response;
+		}
+		user.setRole(role);
+		response.put("code", 200);
+		response.put("message", "Role updated to " + role);
+		response.put("user", userRepository.save(user));
+		return response;
+	}
+
+	@Transactional
+	public Map<String, Object> deleteUser(Long id, String actorUsername) {
+		Map<String, Object> response = new HashMap<>();
+		Optional<User> userOpt = userRepository.findById(id);
+		if (userOpt.isEmpty()) {
+			response.put("code", 404);
+			response.put("message", "User not found");
+			return response;
+		}
+		if (userOpt.get().getUsername().equals(actorUsername)) {
+			response.put("code", 409);
+			response.put("message", "You cannot delete your own account");
+			return response;
+		}
+		userRepository.deleteById(id);
+		response.put("code", 200);
+		response.put("message", "User deleted");
+		return response;
+	}
 }
