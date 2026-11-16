@@ -41,6 +41,12 @@ export const AuthAPI = {
   register: (payload) => api.post('/auth/register', payload)
 }
 
+export const UsersAPI = {
+  list: () => api.get('/auth/users'),
+  setRole: (id, role) => api.put(`/auth/users/${id}/role`, null, { params: { role } }),
+  remove: (id) => api.delete(`/auth/users/${id}`)
+}
+
 export const IncidentAPI = {
   list: () => api.get('/incidents'),
   get: (id) => api.get(`/incidents/${id}`),
