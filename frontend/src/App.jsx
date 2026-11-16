@@ -3,7 +3,7 @@ import {
   AlertTriangle, Truck, Send, Home, LogOut, Plus, RefreshCw, CheckCircle2,
   MapPin, Users, Clock, X, Search, Trash2, Sun, Moon, Activity, Inbox, AlertCircle, Info, Download
 } from 'lucide-react'
-import { AuthAPI, IncidentAPI, ResourceAPI, DispatchAPI, unwrap, apiErrorMessage } from './api'
+import { AuthAPI, UsersAPI, IncidentAPI, ResourceAPI, DispatchAPI, unwrap, apiErrorMessage } from './api'
 
 const DISASTER_TYPES = ['FLOOD', 'EARTHQUAKE', 'FIRE', 'CYCLONE', 'LANDSLIDE', 'INDUSTRIAL_HAZARD']
 const SEVERITY_LEVELS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
@@ -666,20 +666,277 @@ function MissionsPage({ missions, canManage, canDelete, onCreate, onComplete, on
   )
 }
 
+/* ---------------- Role screens ---------------- */
+
+function FieldPage({ user, incidents, missions, onReport, loading }) {
+  const mine = incidents.filter((i) => (i.reportedBy || '').startsWith(user.fullName)).sort(byNewest).slice(0, 6)
+  const critical = incidents.filter((i) => i.severityLevel === 'CRITICAL' && i.status !== 'RESOLVED').length
+  const active = missions.filter(isActive)
+
+  return (
+    <>
+      <div className="page-head">
+        <div><h1>Field</h1><p>Welcome, {user.fullName}. Report what you see; dispatch will assign resources.</p></div>
+      </div>
+      <button className="btn btn-primary btn-block btn-big" onClick={onReport}><Plus size={18} /> Report an incident</button>
+
+      <div className="grid pair" style={{ margin: '12px 0' }}>
+        <StatCard label="Active missions" value={active.length} icon={Send} tone="warning" />
+        <StatCard label="Critical incidents open" value={critical} icon={Activity} tone="danger" />
+      </div>
+
+      <div className="grid pair">
+        <div className="card">
+          <h2 className="card-title">My recent reports</h2>
+          {loading ? <Skeletons n={2} /> : mine.length === 0 ? <Empty title="No reports yet" hint="Incidents you report will show up here." /> : (
+            <div className="item-list">
+              {mine.map((i) => (
+                <div className="item compact" key={i.id} data-sev={i.severityLevel}>
+                  <div className="item-top">
+                    <div className="item-title">{i.title}</div>
+                    <span className={`badge ${incStatusClass(i.status)}`}>{labelize(i.status)}</span>
+                  </div>
+                  <div className="item-meta"><span><MapPin size={12} /> {i.zoneLocation}</span><span><Clock size={12} /> {timeAgo(i.reportedAt)}</span></div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="card">
+          <h2 className="card-title">Active missions</h2>
+          {loading ? <Skeletons n={1} /> : active.length === 0 ? <Empty icon={Send} title="No active missions" /> : (
+            <div className="item-list">
+              {active.map((m) => (
+                <div className="item compact" key={m.id} data-tone="warning">
+                  <div className="item-title">{m.incidentTitle || `Incident #${m.incidentId}`}</div>
+                  <div className="item-meta">
+                    <span><Truck size={12} /> {m.resourceName || `Resource #${m.resourceId}`}</span>
+                    {m.responderTeamId && <span><Users size={12} /> {m.responderTeamId}</span>}
+                    <span><Clock size={12} /> {timeAgo(m.dispatchedAt)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="muted" style={{ fontSize: 12, margin: '12px 0 0' }}>Dispatchers close out missions once the work is done.</p>
+        </div>
+      </div>
+    </>
+  )
+}
+
+const SEV_RANK = { CRITICAL: 0, HIGH: 1, MEDIUM: 2, LOW: 3 }
+
+function BoardPage({ incidents, resources, missions, notify, onChanged, onComplete, loading }) {
+  const [selI, setSelI] = useState(null)
+  const [selR, setSelR] = useState(null)
+  const [team, setTeam] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const covered = new Set(missions.filter(isActive).map((m) => m.incidentId))
+  const needs = incidents
+    .filter((i) => i.status !== 'RESOLVED' && !covered.has(i.id))
+    .sort((a, b) => (SEV_RANK[a.severityLevel] - SEV_RANK[b.severityLevel]) || byNewest(a, b))
+  const incident = incidents.find((i) => i.id === selI)
+  const resource = resources.find((r) => r.id === selR)
+  const available = resources
+    .filter((r) => r.status === 'AVAILABLE')
+    .sort((a, b) => (incident ? (b.deploymentZone === incident.zoneLocation) - (a.deploymentZone === incident.zoneLocation) : 0) || (a.resourceName || '').localeCompare(b.resourceName || ''))
+  const active = missions.filter(isActive)
+
+  const clear = () => { setSelI(null); setSelR(null); setTeam('') }
+
+  const dispatch = async () => {
+    setBusy(true)
+    try {
+      await DispatchAPI.create({ incidentId: selI, resourceId: selR, responderTeamId: team.trim(), remarks: '' })
+      notify('Dispatch mission created.', 'success')
+      clear()
+      onChanged()
+    } catch (err) {
+      notify(apiErrorMessage(err), 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pick = (current, id, set) => set(current === id ? null : id)
+
+  return (
+    <>
+      <div className="page-head">
+        <div><h1>Dispatch board</h1><p>Pick an incident, then a resource, then dispatch.</p></div>
+      </div>
+
+      <div className="grid pair" style={{ alignItems: 'start' }}>
+        <div className="card">
+          <h2 className="card-title">1 · Incidents needing a response <span className="badge badge-neutral">{needs.length}</span></h2>
+          {loading ? <Skeletons n={2} /> : needs.length === 0 ? <Empty title="All covered" hint="Every open incident has an active mission." /> : (
+            <div className="item-list">
+              {needs.map((i) => (
+                <button type="button" key={i.id} aria-pressed={selI === i.id} aria-label={`Incident: ${i.title}, ${i.severityLevel}`}
+                  className={`item compact selectable ${selI === i.id ? 'selected' : ''}`} data-sev={i.severityLevel}
+                  onClick={() => pick(selI, i.id, setSelI)}>
+                  <div className="item-top">
+                    <div className="item-title">{i.title}</div>
+                    <span className={`badge ${sevClass(i.severityLevel)}`}>{i.severityLevel}</span>
+                  </div>
+                  <div className="item-meta">
+                    <span><MapPin size={12} /> {i.zoneLocation}</span>
+                    <span><Users size={12} /> {i.casualtyEstimate ?? 0}</span>
+                    <span><Clock size={12} /> {timeAgo(i.reportedAt)}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <h2 className="card-title">2 · Available resources <span className="badge badge-neutral">{available.length}</span></h2>
+          {loading ? <Skeletons n={2} /> : available.length === 0 ? <Empty icon={Truck} title="None available" hint="Release a resource or register a new one." /> : (
+            <div className="item-list">
+              {available.map((r) => (
+                <button type="button" key={r.id} aria-pressed={selR === r.id} aria-label={`Resource: ${r.resourceName}`}
+                  className={`item compact selectable ${selR === r.id ? 'selected' : ''}`} data-tone="success"
+                  onClick={() => pick(selR, r.id, setSelR)}>
+                  <div className="item-top">
+                    <div className="item-title">{r.resourceName}</div>
+                    {incident && r.deploymentZone === incident.zoneLocation && <span className="badge badge-success">Same zone</span>}
+                  </div>
+                  <div className="item-meta">
+                    <span><Truck size={12} /> {labelize(r.resourceType)}</span>
+                    <span><MapPin size={12} /> {r.deploymentZone}</span>
+                    <span><Users size={12} /> {r.capacity}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: 12 }}>
+        <h2 className="card-title">Active missions <span className="badge badge-neutral">{active.length}</span></h2>
+        {loading ? <Skeletons n={1} /> : active.length === 0 ? <Empty icon={Send} title="No active missions" /> : (
+          <div className="grid cols-2">
+            {active.map((m) => (
+              <div className="item compact" key={m.id} data-tone="warning">
+                <div className="item-top">
+                  <div className="item-title">{m.incidentTitle || `Incident #${m.incidentId}`}</div>
+                  <span className={`badge ${missionStatusClass(missionStatus(m))}`}>{labelize(missionStatus(m))}</span>
+                </div>
+                <div className="item-meta">
+                  <span><Truck size={12} /> {m.resourceName || `Resource #${m.resourceId}`}</span>
+                  {m.responderTeamId && <span><Users size={12} /> {m.responderTeamId}</span>}
+                  <span><Clock size={12} /> {timeAgo(m.dispatchedAt)}</span>
+                </div>
+                <div className="item-actions">
+                  <button className="btn btn-success btn-sm" onClick={() => onComplete(m.id)}><CheckCircle2 size={14} /> Mark complete</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {incident && resource && (
+        <div className="action-bar" role="region" aria-label="Confirm dispatch">
+          <div className="action-text"><b>{resource.resourceName}</b> → <b>{incident.title}</b></div>
+          <input className="control" placeholder="Team ID, e.g. RESCUE-1" value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Responder team ID" />
+          <div className="action-buttons">
+            <button className="btn btn-ghost" onClick={clear} disabled={busy}>Clear</button>
+            <button className="btn btn-primary" onClick={dispatch} disabled={busy || !team.trim()}>
+              {busy ? <span className="spinner" /> : <Send size={15} />} Dispatch
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+function UsersPage({ users, me, loading, onRole, onDelete }) {
+  const [q, setQ] = useState('')
+  const list = users.filter((u) => !q.trim() || `${u.fullName} ${u.username} ${u.department || ''}`.toLowerCase().includes(q.trim().toLowerCase()))
+
+  return (
+    <>
+      <div className="page-head">
+        <div><h1>Users</h1><p>Manage who can access the system and what they can do</p></div>
+      </div>
+      <div className="toolbar" style={{ gridTemplateColumns: '1fr' }}>
+        <div className="search">
+          <Search size={15} />
+          <input className="control" type="search" placeholder="Search users…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
+        </div>
+      </div>
+      {loading ? <Skeletons /> : list.length === 0 ? <Empty icon={Users} title="No users found" /> : (
+        <div className="grid cols-2">
+          {list.map((u) => {
+            const self = u.username === me.username
+            return (
+              <div className="item" key={u.id}>
+                <div className="item-top">
+                  <div>
+                    <div className="item-title">{u.fullName}{self && <span className="muted"> (you)</span>}</div>
+                    <div className="item-sub">@{u.username}</div>
+                  </div>
+                  <span className="badge badge-accent">{labelize(u.role)}</span>
+                </div>
+                <div className="item-meta">
+                  {u.department && <span>{u.department}</span>}
+                  {u.badgeNumber && <span>Badge {u.badgeNumber}</span>}
+                </div>
+                <div className="item-actions">
+                  {self ? <span className="muted" style={{ fontSize: 12 }}>You can't change your own account</span> : (
+                    <>
+                      <select className="control inline" value={u.role} aria-label={`Role for ${u.username}`} onChange={(e) => onRole(u, e.target.value)}>
+                        {ROLES.map((r) => <option key={r} value={r}>{labelize(r)}</option>)}
+                      </select>
+                      <span className="spacer" />
+                      <button className="btn btn-danger-ghost btn-sm" onClick={() => onDelete(u)}><Trash2 size={14} /> Delete</button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </>
+  )
+}
+
 /* ---------------- Shell ---------------- */
 
-const NAV_ITEMS = [
-  { key: 'dashboard', label: 'Overview', icon: Home },
-  { key: 'incidents', label: 'Incidents', icon: AlertTriangle },
-  { key: 'resources', label: 'Resources', icon: Truck },
-  { key: 'missions', label: 'Dispatch', icon: Send }
-]
+const TABS = {
+  dashboard: { key: 'dashboard', label: 'Overview', icon: Home },
+  field: { key: 'field', label: 'Field', icon: Home },
+  board: { key: 'board', label: 'Board', icon: Activity },
+  incidents: { key: 'incidents', label: 'Incidents', icon: AlertTriangle },
+  resources: { key: 'resources', label: 'Resources', icon: Truck },
+  missions: { key: 'missions', label: 'Dispatch', icon: Send },
+  users: { key: 'users', label: 'Users', icon: Users }
+}
+
+const navFor = (role) => ({
+  RESPONDER: [TABS.field, TABS.incidents, TABS.resources],
+  DISPATCHER: [TABS.board, TABS.incidents, TABS.resources, TABS.missions],
+  ADMIN: [TABS.dashboard, TABS.incidents, TABS.resources, TABS.missions, TABS.users]
+}[role] || [TABS.dashboard, TABS.incidents, TABS.resources, TABS.missions])
+
+const byNewest = (a, b) => new Date(b.reportedAt) - new Date(a.reportedAt)
+const ROLES = ['ADMIN', 'OFFICIAL', 'DISPATCHER', 'RESPONDER']
 
 function AppShell({ user, onLogout, notify, theme, onTheme, onInstall }) {
+  const nav = useMemo(() => navFor(user.role), [user.role])
   const [activeTab, setActiveTab] = useState(() => {
     const t = new URLSearchParams(window.location.search).get('tab')
-    return NAV_ITEMS.some((n) => n.key === t) ? t : 'dashboard'
+    return nav.some((n) => n.key === t) ? t : nav[0].key
   })
+  const [users, setUsers] = useState([])
+  const [usersLoading, setUsersLoading] = useState(false)
   const [incidents, setIncidents] = useState([])
   const [resources, setResources] = useState([])
   const [missions, setMissions] = useState([])
@@ -712,6 +969,29 @@ function AppShell({ user, onLogout, notify, theme, onTheme, onInstall }) {
 
   useEffect(() => { loadAll() }, [loadAll])
 
+  const loadUsers = useCallback(async () => {
+    setUsersLoading(true)
+    try {
+      setUsers(unwrap(await UsersAPI.list()) || [])
+    } catch (err) {
+      notify(apiErrorMessage(err), 'error')
+    } finally {
+      setUsersLoading(false)
+    }
+  }, [notify])
+
+  useEffect(() => { if (activeTab === 'users') loadUsers() }, [activeTab, loadUsers])
+
+  const changeRole = async (u, role) => {
+    try {
+      await UsersAPI.setRole(u.id, role)
+      notify(`${u.fullName} is now ${labelize(role)}.`, 'success')
+    } catch (err) {
+      notify(apiErrorMessage(err), 'error')
+    }
+    loadUsers()
+  }
+
   const act = async (fn, okMsg) => {
     try {
       await fn()
@@ -726,7 +1006,8 @@ function AppShell({ user, onLogout, notify, theme, onTheme, onInstall }) {
     const cfg = {
       incident: { title: 'Delete incident?', message: `“${item.title}” will be permanently removed.`, run: () => IncidentAPI.remove(item.id) },
       resource: { title: 'Delete resource?', message: `“${item.resourceName}” will be permanently removed.`, run: () => ResourceAPI.remove(item.id) },
-      mission: { title: 'Delete mission?', message: `Mission #${item.id} (${item.incidentTitle || 'completed'}) will be permanently removed.`, run: () => DispatchAPI.remove(item.id) }
+      mission: { title: 'Delete mission?', message: `Mission #${item.id} (${item.incidentTitle || 'completed'}) will be permanently removed.`, run: () => DispatchAPI.remove(item.id) },
+      user: { title: 'Delete user?', message: `${item.fullName} (@${item.username}) will lose access to the system.`, run: () => UsersAPI.remove(item.id) }
     }[kind]
     setConfirm({ ...cfg, ok: `${kind[0].toUpperCase()}${kind.slice(1)} deleted.` })
   }
@@ -738,6 +1019,7 @@ function AppShell({ user, onLogout, notify, theme, onTheme, onInstall }) {
       notify(confirm.ok, 'success')
       setConfirm(null)
       loadAll()
+      if (activeTab === 'users') loadUsers()
     } catch (err) {
       notify(apiErrorMessage(err), 'error')
       setConfirm(null)
@@ -749,7 +1031,7 @@ function AppShell({ user, onLogout, notify, theme, onTheme, onInstall }) {
   const closeModalAndReload = () => { setModal(null); loadAll() }
   const criticalOpen = incidents.filter((i) => i.severityLevel === 'CRITICAL' && i.status !== 'RESOLVED').length
 
-  const NavButtons = ({ bar }) => NAV_ITEMS.map(({ key, label, icon: Icon }) => (
+  const NavButtons = ({ bar }) => nav.map(({ key, label, icon: Icon }) => (
     <button key={key} className={`nav-item ${activeTab === key ? 'active' : ''}`} onClick={() => setActiveTab(key)} aria-current={activeTab === key ? 'page' : undefined}>
       <Icon size={bar ? 20 : 16} /> {label}
       {key === 'incidents' && criticalOpen > 0 && <span className="nav-count">{criticalOpen}</span>}
@@ -781,6 +1063,13 @@ function AppShell({ user, onLogout, notify, theme, onTheme, onInstall }) {
 
       <main className="main">
         {activeTab === 'dashboard' && <DashboardPage incidents={incidents} resources={resources} missions={missions} goto={setActiveTab} loading={loading} />}
+        {activeTab === 'field' && <FieldPage user={user} incidents={incidents} missions={missions} loading={loading} onReport={() => setModal('incident')} />}
+        {activeTab === 'board' && (
+          <BoardPage incidents={incidents} resources={resources} missions={missions} loading={loading} notify={notify}
+            onChanged={loadAll}
+            onComplete={(id) => act(() => DispatchAPI.complete(id), 'Mission completed and resource released.')} />
+        )}
+        {activeTab === 'users' && <UsersPage users={users} me={user} loading={usersLoading} onRole={changeRole} onDelete={(u) => askDelete('user', u)} />}
         {activeTab === 'incidents' && (
           <IncidentsPage incidents={incidents} loading={loading} canManage={canManage} canDelete={canDelete}
             onCreate={() => setModal('incident')}
