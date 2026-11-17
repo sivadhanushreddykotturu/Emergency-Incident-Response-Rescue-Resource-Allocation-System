@@ -410,3 +410,22 @@ select.control { appearance: none; padding-right: 30px;
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .muted { color: var(--text-dim); }
+
+/* ---------- Role screens ---------- */
+.btn-big { min-height: 52px; font-size: 15px; }
+button.item { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.item.selected { border-color: var(--accent); background: var(--accent-dim); }
+.card-title .badge { margin-left: 8px; }
+.action-bar {
+  position: sticky; bottom: calc(var(--tab-h) + 8px); z-index: 20; margin-top: 12px;
+  display: grid; grid-template-columns: 1fr; gap: 10px; padding: 12px;
+  background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius);
+}
+.action-text { font-size: 13px; color: var(--text-dim); }
+.action-text b { color: var(--text); }
+.action-buttons { display: flex; gap: 8px; }
+.action-buttons .btn { flex: 1; }
+@media (min-width: 768px) {
+  .action-bar { bottom: 16px; grid-template-columns: 1fr minmax(180px, 240px) auto; align-items: center; }
+  .action-buttons .btn { flex: none; }
+}
