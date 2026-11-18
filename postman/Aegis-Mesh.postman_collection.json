@@ -239,7 +239,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.environment.set('newUserId', pm.response.json().data.userId);"
                 ]
               }
             }
@@ -321,7 +322,7 @@
           ]
         },
         {
-          "name": "List users as ADMIN -> 200 (passwords hashed)",
+          "name": "List users as ADMIN -> 200 (no password exposed)",
           "request": {
             "method": "GET",
             "header": [
@@ -352,7 +353,10 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('BCrypt hash', () => pm.expect(pm.response.json().data[0].password).to.match(/^[$]2/));"
+                  "const u = pm.response.json().data;",
+                  "pm.test('Passwords are never returned', () => u.forEach(x => pm.expect(x).to.not.have.property('password')));",
+                  "const me = u.find(x => x.username === 'admin'); pm.environment.set('adminId', me.id);",
+                  "const t = u.find(x => x.id == pm.environment.get('newUserId')); if (t) pm.environment.set('newUserId', t.id);"
                 ]
               }
             }
@@ -2062,6 +2066,344 @@
               "path": [
                 "resources",
                 "{{resourceId}}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. User administration (ADMIN only)",
+      "item": [
+        {
+          "name": "Change role as OFFICIAL -> 403 (RBAC)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokOfficial}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/auth/users/{{newUserId}}/role?role=DISPATCHER",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "{{newUserId}}",
+                "role"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "DISPATCHER"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change role as ADMIN -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Role updated', () => pm.expect(pm.response.json().data.role).to.eql('DISPATCHER'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/auth/users/{{newUserId}}/role?role=DISPATCHER",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "{{newUserId}}",
+                "role"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "DISPATCHER"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change own role -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/auth/users/{{adminId}}/role?role=RESPONDER",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "{{adminId}}",
+                "role"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "RESPONDER"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change role of missing user -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/auth/users/99999/role?role=DISPATCHER",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "99999",
+                "role"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "DISPATCHER"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete user as DISPATCHER -> 403 (RBAC)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokDispatcher}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/auth/users/{{newUserId}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "{{newUserId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete own account -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/auth/users/{{adminId}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "{{adminId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete user as ADMIN -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/auth/users/{{newUserId}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "{{newUserId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete same user again -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokAdmin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/auth/users/{{newUserId}}",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "auth",
+                "users",
+                "{{newUserId}}"
               ]
             }
           }
