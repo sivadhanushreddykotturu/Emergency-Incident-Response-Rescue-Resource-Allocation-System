@@ -1,0 +1,135 @@
+# Aegis Mesh - full stack for a single AWS EC2 host (t3.medium or larger).
+#   cp .env.example .env   # then set JWT_SECRET
+#   docker compose -f docker-compose.aws.yml up -d --build
+# Only the web container (nginx) is published; every other service stays on the private network.
+name: aegis
+
+x-spring: &spring
+  restart: unless-stopped
+  networks: [aegis]
+  depends_on:
+    eureka:
+      condition: service_healthy
+
+x-spring-env: &spring-env
+  EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (at least 48 characters)}
+  SPRING_H2_CONSOLE_ENABLED: "false"
+  JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC
+
+x-port-check: &port-check
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 40s
+
+services:
+  eureka:
+    image: aegis/eureka
+    build: { context: ., dockerfile: docker/spring.Dockerfile, args: { SERVICE: EIR-EUREKA-SERVER } }
+    restart: unless-stopped
+    networks: [aegis]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx192m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC
+    healthcheck:
+      <<: *port-check
+      test: ["CMD-SHELL", "curl -fs http://localhost:8761/ >/dev/null"]
+
+  h2:
+    image: aegis/h2
+    build: { context: ., dockerfile: docker/h2.Dockerfile }
+    restart: unless-stopped
+    networks: [aegis]
+    volumes: [h2-data:/data]
+    healthcheck:
+      <<: *port-check
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9092'"]
+
+  auth:
+    <<: *spring
+    image: aegis/auth
+    build: { context: ., dockerfile: docker/spring.Dockerfile, args: { SERVICE: EIR-AUTH-SERVICE } }
+    environment: *spring-env
+    healthcheck:
+      <<: *port-check
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8001'"]
+
+  incident:
+    <<: *spring
+    image: aegis/incident
+    build: { context: ., dockerfile: docker/spring.Dockerfile, args: { SERVICE: EIR-INCIDENT-SERVICE } }
+    environment: *spring-env
+    healthcheck:
+      <<: *port-check
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8002'"]
+
+  resource-1:
+    <<: *spring
+    image: aegis/resource-1
+    build: { context: ., dockerfile: docker/spring.Dockerfile, args: { SERVICE: EIR-RESOURCE-SERVICE-1 } }
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:h2:tcp://h2:9092/eir_resource_db
+    depends_on:
+      eureka: { condition: service_healthy }
+      h2: { condition: service_healthy }
+    healthcheck:
+      <<: *port-check
+      test: ["CMD-SHELL", "curl -fs http://localhost:8003/resources/health >/dev/null"]
+
+  # Second replica: starts after replica 1 so only one of them seeds the shared database.
+  resource-2:
+    <<: *spring
+    image: aegis/resource-2
+    build: { context: ., dockerfile: docker/spring.Dockerfile, args: { SERVICE: EIR-RESOURCE-SERVICE-2 } }
+    environment:
+      <<: *spring-env
+      SPRING_DATASOURCE_URL: jdbc:h2:tcp://h2:9092/eir_resource_db
+    depends_on:
+      eureka: { condition: service_healthy }
+      resource-1: { condition: service_healthy }
+    healthcheck:
+      <<: *port-check
+      test: ["CMD-SHELL", "curl -fs http://localhost:8004/resources/health >/dev/null"]
+
+  response:
+    <<: *spring
+    image: aegis/response
+    build: { context: ., dockerfile: docker/spring.Dockerfile, args: { SERVICE: EIR-RESPONSE-SERVICE } }
+    environment: *spring-env
+    healthcheck:
+      <<: *port-check
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8005'"]
+
+  gateway:
+    <<: *spring
+    image: aegis/gateway
+    build: { context: ., dockerfile: docker/spring.Dockerfile, args: { SERVICE: EIR-API-GATEWAY } }
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka:8761/eureka/
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx256m -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC
+    depends_on:
+      eureka: { condition: service_healthy }
+      auth: { condition: service_healthy }
+      incident: { condition: service_healthy }
+      resource-1: { condition: service_healthy }
+      response: { condition: service_healthy }
+    healthcheck:
+      <<: *port-check
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8000'"]
+
+  web:
+    image: aegis/web
+    build: { context: ./frontend }
+    restart: unless-stopped
+    networks: [aegis]
+    ports:
+      - "${WEB_PORT:-80}:80"
+    depends_on:
+      gateway: { condition: service_healthy }
+
+networks:
+  aegis:
+
+volumes:
+  h2-data:
