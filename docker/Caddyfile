@@ -1,0 +1,5 @@
+# Caddy terminates HTTPS (automatic Let's Encrypt certificate) and forwards to the nginx web container.
+{$DOMAIN} {
+  encode gzip
+  reverse_proxy web:80
+}
