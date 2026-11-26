@@ -1,7 +1,7 @@
 # Aegis Mesh - full stack for a single AWS EC2 host (t3.medium or larger).
 #   cp .env.example .env   # then set JWT_SECRET
 #   docker compose -f docker-compose.aws.yml up -d --build
-# Only the web container (nginx) is published; every other service stays on the private network.
+# Only Caddy (80/443) is published; nginx and every other service stay on the private network.
 name: aegis
 
 x-spring: &spring
@@ -123,13 +123,30 @@ services:
     build: { context: ./frontend }
     restart: unless-stopped
     networks: [aegis]
-    ports:
-      - "${WEB_PORT:-80}:80"
     depends_on:
       gateway: { condition: service_healthy }
+
+  # Public entry point: HTTPS with an automatic certificate for $DOMAIN (ports 80 and 443 must be open).
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    networks: [aegis]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, e.g. aegis-demo.duckdns.org}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web: { condition: service_healthy }
 
 networks:
   aegis:
 
 volumes:
   h2-data:
+  caddy-data:
+  caddy-config:
