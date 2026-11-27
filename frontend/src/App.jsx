@@ -22,9 +22,12 @@ const RES_COLOR = { AVAILABLE: 'var(--success)', ALLOCATED: 'var(--warning)', MA
 
 const labelize = (s) => (s || '').toString().replace(/_/g, ' ')
 
+// The services send LocalDateTime strings in UTC without a zone marker; treat them as UTC.
+const parseServerTime = (iso) => new Date(/(Z|[+-]\d{2}:?\d{2})$/.test(iso) ? iso : `${iso}Z`)
+
 const timeAgo = (iso) => {
   if (!iso) return '—'
-  const diff = Date.now() - new Date(iso).getTime()
+  const diff = Math.max(0, Date.now() - parseServerTime(iso).getTime())
   if (Number.isNaN(diff)) return '—'
   const m = Math.floor(diff / 60000)
   if (m < 1) return 'just now'
