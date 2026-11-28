@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "JAVA_TOOL_OPTIONS=-Duser.timezone=UTC"
 set "ROOT=%~dp0"
 
 echo Starting Eureka (8761)...
