@@ -429,3 +429,8 @@ button.item { width: 100%; text-align: left; font: inherit; color: inherit; curs
   .action-bar { bottom: 16px; grid-template-columns: 1fr minmax(180px, 240px) auto; align-items: center; }
   .action-buttons .btn { flex: none; }
 }
+
+/* iOS Safari zooms the page when a field with text under 16px is focused; keep fields at 16px on phones. */
+@media (max-width: 767px) {
+  .control, textarea.control, select.control, .control.inline { font-size: 16px; }
+}
